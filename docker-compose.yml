@@ -1,0 +1,11 @@
+services:
+  iris:
+    build: .
+    image: mondaycard-sco
+    container_name: mondaycard
+    restart: unless-stopped
+    ports:
+      - "52773:52773"   # web: dashboard, REST API, Management Portal
+      - "1972:1972"     # superserver
+    environment:
+      - MC_WEATHER=recorded   # set to "live" for the Open-Meteo forecast

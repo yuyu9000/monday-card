@@ -1,0 +1,27 @@
+{
+  "name": "SupplierLateDelivery",
+  "label": "Supplier late deliveries %",
+  "description": "Share of delivered supply shipments that arrived more than 8 hours after the committed time of arrival (SCO cube rule). On-time % = 100 - this value. Broken down by supplier.",
+  "type": "Analytics",
+  "baseObject": "SupplyShipment",
+  "issueKpi": false,
+  "status": "active",
+  "deepseeKpiSpec": {
+    "cube": "SupplyShipmentCube",
+    "namespace": "SC",
+    "valueType": "percentage",
+    "kpiConditions": [
+      "[actualVsCommittedDelivery].[H1].[status].&[Late]"
+    ],
+    "baseConditions": [
+      "[actualTimeOfArrival].[H1].[value].&[Delivered]"
+    ],
+    "kpiDimensions": [
+      {
+        "name": "supplier",
+        "label": "Supplier",
+        "cubeDimension": "[supplier].[H1].[name]"
+      }
+    ]
+  }
+}

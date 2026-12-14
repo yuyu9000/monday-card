@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monday Card - CrunchCo</title>
+<link rel="icon" href="yuyu.png">
+<style>
+  :root { --ink:#1f2328; --muted:#5b636e; --line:#e3e6ea; --paper:#fffdf8; --red:#b42318; --amber:#b54708; --green:#067647; --accent:#c2410c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:#f3f1ec; }
+  .sheet { max-width:820px; margin:24px auto; background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:28px 32px; }
+  header { display:flex; justify-content:space-between; align-items:flex-end; border-bottom:2px solid var(--ink); padding-bottom:10px; margin-bottom:6px; }
+  h1 { font-size:26px; margin:0; letter-spacing:-.3px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .tools button { font:inherit; font-size:13px; border:1px solid var(--line); background:#fff; border-radius:4px; padding:5px 10px; cursor:pointer; }
+  ol.card { list-style:none; padding:0; margin:0; counter-reset:n; }
+  ol.card > li { display:grid; grid-template-columns:44px 1fr auto; gap:4px 14px; padding:16px 0; border-bottom:1px solid var(--line); }
+  .num { grid-row:span 3; font:700 30px/1 Georgia,serif; color:var(--accent); }
+  .title { font-weight:650; font-size:17px; }
+  .big { grid-row:span 2; text-align:right; font:700 20px/1.1 system-ui; white-space:nowrap; }
+  .why { color:var(--muted); }
+  .act { font-weight:500; }
+  .act::before { content:"\2192  "; color:var(--accent); }
+  details { grid-column:2 / 4; margin-top:4px; }
+  summary { cursor:pointer; color:var(--muted); font-size:13px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; margin-top:6px; }
+  th, td { text-align:left; padding:3px 6px; border-bottom:1px solid var(--line); }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .bar { height:8px; background:#e9e5dc; border-radius:4px; overflow:hidden; min-width:80px; }
+  .bar > i { display:block; height:100%; background:var(--accent); }
+  .bad { color:var(--red); } .warn { color:var(--amber); } .ok { color:var(--green); }
+  .lookup { display:flex; gap:6px; margin-top:6px; }
+  .lookup select, .lookup button { font:inherit; font-size:13px; padding:4px 6px; }
+  footer { display:flex; align-items:center; gap:8px; margin-top:14px; color:var(--muted); font-size:12px; }
+  footer img { width:22px; height:22px; }
+  .err { color:var(--red); padding:20px 0; }
+  @media print {
+    body { background:#fff; }
+    .sheet { margin:0; border:0; padding:8mm 10mm; max-width:none; }
+    .tools, .lookup, summary { display:none; }
+    details { display:none; }
+    @page { size:A4; margin:8mm; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <div>
+      <h1>Monday Card</h1>
+      <div class="sub" id="sub">CrunchCo Distribution Center &middot; loading...</div>
+    </div>
+    <div class="tools"><button onclick="window.print()">Print A4</button> <button onclick="load()">Refresh</button></div>
+  </header>
+  <ol class="card" id="card"></ol>
+  <footer><img src="yuyu.png" alt=""> Made by Yuyu Studio &middot; data from InterSystems Supply Chain Orchestrator (SC_Data) &middot; <a href="/api/mondaycard/v1/card">JSON</a></footer>
+</div>
+<script>
+const API = "/api/mondaycard/v1";
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money = v => "$" + Math.round(v).toLocaleString("en-US");
+
+function table(cols, rows) {
+  return "<table><tr>" + cols.map(c => `<th class="${c.n ? "n" : ""}">${c.h}</th>`).join("") + "</tr>" +
+    rows.map(r => "<tr>" + cols.map(c => `<td class="${c.n ? "n" : ""}">${c.f ? c.f(r) : esc(r[c.k])}</td>`).join("") + "</tr>").join("") + "</table>";
+}
+
+const extra = {
+  1: d => table([
+      {h:"Supplier", k:"supplier"},
+      {h:"On time", n:1, f:r => `<span class="${r.onTimePct < 58 ? "bad" : r.onTimePct < 62 ? "warn" : "ok"}">${r.onTimePct}%</span>`},
+      {h:"", f:r => `<div class="bar"><i style="width:${r.onTimePct}%"></i></div>`},
+      {h:"Delivered", k:"delivered", n:1},
+      {h:"Avg delay (days)", k:"avgDelayDays", n:1},
+      {h:"Overdue on road", k:"overdueInTransit", n:1}], d),
+  2: d => "<b>Pick first (next lot that can still ship, per item)</b>" + table([
+      {h:"Item", f:r => esc(r.product || r.productId)}, {h:"Lot", f:r => esc(String(r.lot).slice(0, 8))},
+      {h:"Expires", k:"expirationDate"}, {h:"Days left", k:"daysLeft", n:1}, {h:"Qty", k:"quantity", n:1}], d.pickFirst) +
+      "<br><b>Pull from the pick face</b>" + table([
+      {h:"Item", k:"product"}, {h:"Expires", k:"expirationDate"},
+      {h:"Days", n:1, f:r => `<span class="bad">${r.daysLeft}</span>`}, {h:"Qty", k:"quantity", n:1}, {h:"State", k:"state"}], d.short) +
+      `<div class="lookup"><select id="item"></select><button onclick="lookup()">Next lot for this item</button><span id="lot"></span></div>`,
+  3: d => `<div>Window ${esc(d.windowStart)} + ${d.hours} h \u00b7 Issue <b>${d.issueOpen ? "open" : "closed"}</b> (${esc(d.issueUid)}) \u00b7 opens at ${d.warnAt}%, closes under ${d.clearBelow}%</div>` +
+      table([{h:"Stock at risk", k:"product"}, {h:"Units", k:"units", n:1}], d.atRisk),
+  4: d => table([{h:"Order", f:r => esc(r.order.slice(0, 8))}, {h:"Store", k:"customer"}, {h:"Due", k:"dueShip"},
+      {h:"Days late", n:1, f:r => `<span class="${r.daysLate > 5 ? "bad" : "warn"}">${r.daysLate}</span>`},
+      {h:"Units left", k:"unitsLeft", n:1}, {h:"Value", n:1, f:r => money(r.value)}], d),
+  5: d => { const max = d[0]?.revenue || 1; return table([{h:"Basket / item", k:"product"},
+      {h:"", f:r => `<div class="bar"><i style="width:${100 * r.revenue / max}%"></i></div>`},
+      {h:"Revenue", n:1, f:r => money(r.revenue)}], d); }
+};
+
+async function load() {
+  try {
+    const r = await fetch(API + "/card");
+    const c = await r.json();
+    if (c.error) throw new Error(c.error);
+    $("#sub").textContent = `${c.site} \u00b7 CrunchCo Distribution Center \u00b7 as of ${c.asOf}`;
+    $("#card").innerHTML = c.lines.map(l => `
+      <li>
+        <div class="num">${l.n}</div>
+        <div class="title">${esc(l.title)}</div>
+        <div class="big">${esc(l.number)}</div>
+        <div class="why">${esc(l.detail)}</div>
+        <div class="act">${esc(l.action)}</div>
+        <details><summary>Show the numbers</summary>${extra[l.n](l.data)}</details>
+      </li>`).join("");
+    const items = [...new Set([...c.lines[1].data.pickFirst, ...c.lines[1].data.short].map(x => x.productId))].sort();
+    const sel = $("#item"); if (sel) sel.innerHTML = items.map(i => `<option>${esc(i)}</option>`).join("");
+  } catch (e) {
+    $("#card").innerHTML = `<li class="err">Could not load the card: ${esc(e.message)}. Is the container up? Try ${API}/card</li>`;
+  }
+}
+
+async function lookup() {
+  const item = $("#item").value;
+  const r = await (await fetch(`${API}/lots/next?item=${encodeURIComponent(item)}`)).json();
+  $("#lot").innerHTML = r.lot ? ` lot ${esc(String(r.lot.lot).slice(0, 8))}, expires ${esc(r.lot.expirationDate)} (${r.lot.daysLeft} days)`
+                              : ` <span class="bad">${esc(r.message)}</span>`;
+}
+load();
+</script>
+</body>
+</html>

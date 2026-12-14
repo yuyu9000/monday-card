@@ -1,0 +1,10 @@
+zn "%SYS"
+set p("Password")="SYS",p("ChangePassword")=0,p("PasswordNeverExpires")=1
+do ##class(Security.Users).Modify("_SYSTEM",.p)
+do ##class(Security.Users).Modify("SuperUser",.p)
+zn "SC"
+set sc=$system.OBJ.LoadDir("/opt/mondaycard/src","ck",,1)
+if 'sc { do $system.Status.DisplayError(sc) do $zu(4,$j,1) }
+set sc=##class(MondayCard.Setup).Run()
+if 'sc { do $system.Status.DisplayError(sc) do $zu(4,$j,1) }
+halt
